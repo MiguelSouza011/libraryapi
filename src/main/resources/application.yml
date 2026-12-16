@@ -39,9 +39,9 @@ spring:
 security:
   jwt:
     keystore:
-      path: ${JWT_KEYSTORE_PATH}
-      password: ${JWT_KEYSTORE_PASSWORD}
-      alias: libraryapi
+        path: ${JWT_KEYSTORE_PATH}
+        password: ${JWT_KEYSTORE_PASSWORD}
+        alias: libraryapi
 
 logging:
   pattern:
@@ -75,7 +75,12 @@ management:
   endpoints:
     web:
       exposure:
-        include: '*'
+        include: health,info
+  endpoint:
+     health:
+        show-details: never
+        probes:
+          enabled: true
 
 springdoc:
   override-with-generic-response: false

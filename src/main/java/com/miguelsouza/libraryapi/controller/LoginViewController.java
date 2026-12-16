@@ -11,15 +11,11 @@ import org.springframework.web.bind.annotation.ResponseBody;
 @Controller
 public class LoginViewController {
 
-    @GetMapping("/login")
-    public String paginaLogin() {
-        return "login";
-    }
 
     @GetMapping("/")
     @ResponseBody
     public String paginaHome(Authentication authentication) {
-        if(authentication instanceof CustomAuthentication customAuth){
+        if (authentication instanceof CustomAuthentication customAuth) {
             System.out.println(customAuth.getUsuario());
         }
 

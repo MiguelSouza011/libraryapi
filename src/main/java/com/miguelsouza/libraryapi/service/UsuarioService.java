@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -20,6 +21,7 @@ public class UsuarioService {
     private final PasswordEncoder encoder;
     private final UsuarioValidator validator;
 
+    @Transactional
     public void save(Usuario usuario) {
         validator.validar(usuario);
 
@@ -38,10 +40,15 @@ public class UsuarioService {
         repository.save(usuario);
     }
 
+    @Transactional
     public Usuario salvarUsuarioGoogle(
             String email,
             String googleSubject,
             String login) {
+
+        if (repository.findByProviderAndProviderSubject(AuthProvider.GOOGLE, googleSubject) != null) {
+            throw new IllegalStateException("Usuário Google já cadastrado para o subject informado.");
+        }
 
         Usuario usuario = new Usuario();
 
@@ -57,14 +64,21 @@ public class UsuarioService {
         return repository.save(usuario);
     }
 
+    @Transactional
     public void saveGerente(Usuario usuario) {
         validator.validar(usuario);
 
-        usuario.setRoles(List.of("GERENTE"));
+        if (usuario.getSenha() == null || usuario.getSenha().isBlank()) {
+            throw new IllegalArgumentException("Senha obrigatória");
+            }
 
-        usuario.setSenha(encoder.encode(usuario.getSenha()));
+            usuario.setProvider(AuthProvider.LOCAL);
+            usuario.setProviderSubject(null);
+            usuario.setRoles(List.of("GERENTE"));
+            usuario.setSenha(encoder.encode(usuario.getSenha()));
 
-        repository.save(usuario);
+            repository.save(usuario);
+
     }
 
     public Usuario obterPorLogin(String login) {
