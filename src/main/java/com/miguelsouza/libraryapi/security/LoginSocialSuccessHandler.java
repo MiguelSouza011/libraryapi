@@ -1,20 +1,24 @@
 package com.miguelsouza.libraryapi.security;
 
 import com.miguelsouza.libraryapi.model.Usuario;
+import com.miguelsouza.libraryapi.model.enums.AuthProvider;
+import com.miguelsouza.libraryapi.repository.UsuarioRepository;
 import com.miguelsouza.libraryapi.service.UsuarioService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.NonNull;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.util.List;
 
 @Component
 @RequiredArgsConstructor
@@ -23,32 +27,47 @@ public class LoginSocialSuccessHandler extends SavedRequestAwareAuthenticationSu
     private static final String SENHA_PADRAO = "321";
 
     private final UsuarioService usuarioService;
+    private final UsuarioRepository usuarioRepository;
 
     @Override
     public void onAuthenticationSuccess(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            Authentication authentication) throws ServletException, IOException {
+            @NonNull HttpServletRequest request,
+            @NonNull HttpServletResponse response,
+            @NonNull Authentication authentication) throws ServletException, IOException {
 
-        OAuth2AuthenticationToken auth2AuthenticationToken = (OAuth2AuthenticationToken) authentication;
+        OAuth2AuthenticationToken oauth = (OAuth2AuthenticationToken) authentication;
+        OAuth2User googleUser = oauth.getPrincipal();
 
-        OAuth2User oAuth2User = auth2AuthenticationToken.getPrincipal();
-        String email = oAuth2User.getAttribute("email");
-        Usuario usuario = usuarioService.obterPorEmail(email);
+        String subject = googleUser.getAttribute("sub");
+        String email = googleUser.getAttribute("email");
+        Boolean emailVerified = googleUser.getAttribute("email_verified");
 
-        if(usuario == null){
-            usuario = new Usuario();
-            usuario.setEmail(email);
-            usuario.setLogin(tratarEmail(email));
-            usuario.setSenha(SENHA_PADRAO);
-            usuario.setRoles(List.of("OPERADOR"));
-            usuarioService.save(usuario);
+        if (subject == null || subject.isBlank()
+                || email == null || email.isBlank()
+                || !Boolean.TRUE.equals(emailVerified)) {
+            throw new OAuth2AuthenticationException(
+                    new OAuth2Error("invalid_google_identity")
+            );
         }
 
-        authentication = new CustomAuthentication(usuario);
-        SecurityContextHolder.getContext().setAuthentication(authentication);
+        Usuario usuario = usuarioRepository
+                .findByProviderAndProviderSubject(AuthProvider.GOOGLE, subject);
 
-        super.onAuthenticationSuccess(request, response, authentication);
+        if (usuario == null) {
+            if (usuarioService.obterPorEmail(email) != null) {
+                throw new OAuth2AuthenticationException(
+                        new OAuth2Error("account_link_required")
+                );
+            }
+
+            String login = "google_" + subject;
+            usuario = usuarioService.salvarUsuarioGoogle(email, subject, login);
+        }
+
+        Authentication autenticacaoLocal = new CustomAuthentication(usuario);
+        SecurityContextHolder.getContext().setAuthentication(autenticacaoLocal);
+
+        super.onAuthenticationSuccess(request, response, autenticacaoLocal);
     }
 
     private String tratarEmail(String email) {

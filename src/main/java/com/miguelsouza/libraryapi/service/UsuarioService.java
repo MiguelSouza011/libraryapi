@@ -1,6 +1,7 @@
 package com.miguelsouza.libraryapi.service;
 
 import com.miguelsouza.libraryapi.model.Usuario;
+import com.miguelsouza.libraryapi.model.enums.AuthProvider;
 import com.miguelsouza.libraryapi.repository.UsuarioRepository;
 import com.miguelsouza.libraryapi.validator.UsuarioValidator;
 import lombok.RequiredArgsConstructor;
@@ -21,10 +22,39 @@ public class UsuarioService {
 
     public void save(Usuario usuario) {
         validator.validar(usuario);
+
+        if (usuario.getSenha() == null ||
+                usuario.getSenha().isBlank()) {
+            throw new IllegalArgumentException(
+                    "Senha obrigatória para cadastro local"
+            );
+        }
+
+        usuario.setProvider(AuthProvider.LOCAL);
+        usuario.setProviderSubject(null);
         usuario.setRoles(List.of("OPERADOR"));
-        var senha = usuario.getSenha();
-        usuario.setSenha(encoder.encode(senha));
+        usuario.setSenha(encoder.encode(usuario.getSenha()));
+
         repository.save(usuario);
+    }
+
+    public Usuario salvarUsuarioGoogle(
+            String email,
+            String googleSubject,
+            String login) {
+
+        Usuario usuario = new Usuario();
+
+        usuario.setEmail(email);
+        usuario.setLogin(login);
+        usuario.setProvider(AuthProvider.GOOGLE);
+        usuario.setProviderSubject(googleSubject);
+        usuario.setSenha(null);
+        usuario.setRoles(List.of("OPERADOR"));
+
+        validator.validar(usuario);
+
+        return repository.save(usuario);
     }
 
     public void saveGerente(Usuario usuario) {
