@@ -19,10 +19,11 @@ public class CustomAuthentication implements Authentication {
 
     @Override
     public Collection<GrantedAuthority> getAuthorities() {
-        return this.usuario.getRoles()
+        return usuario.getRoles()
                 .stream()
-                .map(SimpleGrantedAuthority::new)
-                .collect(Collectors.toList());
+                .<GrantedAuthority>map(role ->
+                        new SimpleGrantedAuthority("ROLE_" + role))
+                .toList();
     }
 
     @Override

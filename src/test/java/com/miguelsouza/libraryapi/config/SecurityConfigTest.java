@@ -1,6 +1,9 @@
 package com.miguelsouza.libraryapi.config;
 
+import com.miguelsouza.libraryapi.model.Usuario;
+import com.miguelsouza.libraryapi.security.CustomAuthentication;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 
@@ -8,6 +11,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class SecurityConfigTest {
@@ -37,5 +41,33 @@ class SecurityConfigTest {
                 .claim("scope", scope)
                 .claim("authorities", authorities)
                 .build();
+    }
+
+    @Test
+    void deveConverterRoleGerenteParaAuthority() {
+        Usuario usuario = new Usuario();
+        usuario.setLogin("admin");
+        usuario.setRoles(List.of("GERENTE"));
+
+        CustomAuthentication authentication =
+                new CustomAuthentication(usuario);
+
+        assertThat(authentication.getAuthorities())
+                .extracting(GrantedAuthority::getAuthority)
+                .containsExactly("ROLE_GERENTE");
+    }
+
+    @Test
+    void deveConverterRoleOperadorParaAuthority() {
+        Usuario usuario = new Usuario();
+        usuario.setLogin("operador");
+        usuario.setRoles(List.of("OPERADOR"));
+
+        CustomAuthentication authentication =
+                new CustomAuthentication(usuario);
+
+        assertThat(authentication.getAuthorities())
+                .extracting(GrantedAuthority::getAuthority)
+                .containsExactly("ROLE_OPERADOR");
     }
 }

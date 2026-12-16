@@ -111,11 +111,6 @@ public class SecurityConfig {
     }
 
     @Bean
-    public GrantedAuthorityDefaults grantedAuthorityDefaults() {
-        return new GrantedAuthorityDefaults("");
-    }
-
-    @Bean
     public JwtAuthenticationConverter jwtAuthenticationConverter() {
 
         var scopeConverter = new JwtGrantedAuthoritiesConverter();
