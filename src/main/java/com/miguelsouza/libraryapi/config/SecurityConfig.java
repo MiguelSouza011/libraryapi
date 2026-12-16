@@ -7,11 +7,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.core.GrantedAuthorityDefaults;
 import org.springframework.security.core.GrantedAuthority;
@@ -25,54 +23,94 @@ import java.util.Set;
 
 @Configuration
 @EnableWebSecurity
-@EnableMethodSecurity(securedEnabled = true, jsr250Enabled = true)
+@EnableMethodSecurity(
+        securedEnabled = true,
+        jsr250Enabled = true
+)
 public class SecurityConfig {
 
     @Bean
     @Order(2)
     public SecurityFilterChain filterChain(
-            HttpSecurity http, LoginSocialSuccessHandler successHandler,
+            HttpSecurity http,
+            LoginSocialSuccessHandler successHandler,
             JwtCustomAuthenticationFilter jwtCustomAuthenticationFilter,
-            JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
+            JwtAuthenticationConverter jwtAuthenticationConverter
+    ) throws Exception {
+
         return http
                 .csrf(AbstractHttpConfigurer::disable)
-                .formLogin(configurer -> {
-                    configurer.loginPage("/login").permitAll();
-                })
-                .authorizeHttpRequests(authorize -> {
-                    authorize.requestMatchers("/login/**").permitAll();
-                    authorize.requestMatchers("/auth/login").permitAll();
-                    authorize.requestMatchers(HttpMethod.POST, "/usuarios/gerentes").hasRole("GERENTE");
-                    authorize.requestMatchers(HttpMethod.POST, "/usuarios").permitAll();
 
-                    authorize.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
-                    authorize.requestMatchers("/error").permitAll();
+                .formLogin(form -> form
+                        .loginPage("/login")
+                        .permitAll()
+                )
 
-                    authorize.anyRequest().authenticated();
-                })
-                .oauth2Login(oauth2 -> {
-                    oauth2
-                            .loginPage("/login")
-                            .successHandler(successHandler);
-                })
-                .oauth2ResourceServer(oauth2Rs -> {
-                    oauth2Rs.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter));
-                })
-                .addFilterAfter(jwtCustomAuthenticationFilter, BearerTokenAuthenticationFilter.class)
+                .authorizeHttpRequests(auth -> auth
+
+                        // Swagger / OpenAPI
+                        .requestMatchers(
+                                "/v3/api-docs/**",
+                                "/v2/api-docs/**",
+                                "/swagger-ui/**",
+                                "/swagger-ui.html",
+                                "/swagger-resources/**",
+                                "/webjars/**"
+                        ).permitAll()
+
+                        // Autenticação
+                        .requestMatchers(
+                                "/login",
+                                "/login/**",
+                                "/auth/login"
+                        ).permitAll()
+
+                        // Cadastro de usuários
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/usuarios/gerentes"
+                        ).hasRole("GERENTE")
+
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/usuarios"
+                        ).permitAll()
+
+                        // Monitoramento
+                        .requestMatchers(
+                                "/actuator/health"
+                        ).permitAll()
+
+                        // Tratamento de erros
+                        .dispatcherTypeMatchers(
+                                DispatcherType.ERROR
+                        ).permitAll()
+
+                        .requestMatchers("/error").permitAll()
+
+                        // Demais endpoints
+                        .anyRequest().authenticated()
+                )
+
+                .oauth2Login(oauth2 -> oauth2
+                        .loginPage("/login")
+                        .successHandler(successHandler)
+                )
+
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(jwt -> jwt
+                                .jwtAuthenticationConverter(
+                                        jwtAuthenticationConverter
+                                )
+                        )
+                )
+
+                .addFilterAfter(
+                        jwtCustomAuthenticationFilter,
+                        BearerTokenAuthenticationFilter.class
+                )
+
                 .build();
-    }
-
-    @Bean
-    public WebSecurityCustomizer webSecurityCustomizer() {
-        return web -> web.ignoring().requestMatchers(
-                    "/v2/api-docs/**",
-                    "/v3/api-docs/**",
-                    "/swagger-resources/**",
-                    "/swagger-ui.html",
-                    "/swagger-ui/**",
-                    "/webjars/**",
-                    "/actuator/**"
-        );
     }
 
     @Bean
@@ -105,5 +143,5 @@ public class SecurityConfig {
 
         return converter;
     }
-
 }
+
