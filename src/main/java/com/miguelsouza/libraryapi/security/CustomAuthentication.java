@@ -2,53 +2,58 @@ package com.miguelsouza.libraryapi.security;
 
 import com.miguelsouza.libraryapi.model.Usuario;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.Nullable;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import java.util.Collection;
-import java.util.stream.Collectors;
+import java.util.List;
+import java.util.Objects;
 
-@RequiredArgsConstructor
+
 @Getter
-public class CustomAuthentication implements Authentication {
+public class CustomAuthentication extends AbstractAuthenticationToken {
+
 
     private final Usuario usuario;
 
-    @Override
-    public Collection<GrantedAuthority> getAuthorities() {
-        return usuario.getRoles()
-                .stream()
-                .<GrantedAuthority>map(role ->
-                        new SimpleGrantedAuthority("ROLE_" + role))
+    public CustomAuthentication(Usuario usuario) {
+        super(converterAuthorities(
+                Objects.requireNonNull(usuario, "Usuário obrigatório")
+                        .getRoles()
+        ));
+
+        this.usuario = usuario;
+        super.setAuthenticated(true);
+    }
+
+    private static Collection<? extends GrantedAuthority>
+    converterAuthorities(List<String> roles) {
+
+        if (roles == null) {
+            return List.of();
+        }
+
+        return roles.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(role -> !role.isBlank())
+                .map(role -> role.startsWith("ROLE_")
+                        ? role
+                        : "ROLE_" + role)
+                .distinct()
+                .<GrantedAuthority>map(SimpleGrantedAuthority::new)
                 .toList();
     }
 
     @Override
-    public @Nullable Object getCredentials() {
+    public Object getCredentials() {
         return null;
     }
 
     @Override
-    public @Nullable Object getDetails() {
+    public Usuario getPrincipal() {
         return usuario;
-    }
-
-    @Override
-    public @Nullable Object getPrincipal() {
-        return usuario;
-    }
-
-    @Override
-    public boolean isAuthenticated() {
-        return true;
-    }
-
-    @Override
-    public void setAuthenticated(boolean isAuthenticated) throws IllegalArgumentException {
-
     }
 
     @Override
