@@ -1,6 +1,10 @@
 package com.miguelsouza.libraryapi.config;
 
 import jakarta.servlet.ServletException;
+import io.github.bucket4j.Bucket;
+import java.time.Duration;
+import java.util.HashMap;
+import static org.mockito.Mockito.*;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,7 +23,13 @@ public class RaterLimitFilterTest {
 
     @BeforeEach
     void setUp() {
-        rateLimitFilter = new RateLimitFilter();
+        RedisRateLimiter limiter = mock(RedisRateLimiter.class);
+        var buckets = new HashMap<String, Bucket>();
+        when(limiter.bucketFor(anyString())).thenAnswer(invocation ->
+                buckets.computeIfAbsent(invocation.getArgument(0), ignored ->
+                        Bucket.builder().addLimit(limit -> limit.capacity(60)
+                                .refillIntervally(60, Duration.ofMinutes(1))).build()));
+        rateLimitFilter = new RateLimitFilter(limiter);
     }
 
     @Test
@@ -85,6 +95,7 @@ public class RaterLimitFilterTest {
         rateLimitFilter.doFilter(request, response, filterChain);
 
         assertEquals(429, response.getStatus());
+        assertTrue(Long.parseLong(response.getHeader("Retry-After")) > 0);
         assertNull(filterChain.getRequest());
 
         assertTrue(
@@ -143,5 +154,19 @@ public class RaterLimitFilterTest {
 
             assertNotEquals(429, response.getStatus());
         }
+    }
+
+    @Test
+    void deveFalharFechadoQuandoRedisIndisponivel() throws Exception {
+        RedisRateLimiter limiter = mock(RedisRateLimiter.class);
+        when(limiter.bucketFor(anyString())).thenThrow(new IllegalStateException("redis unavailable"));
+        var response = new MockHttpServletResponse();
+        var chain = new MockFilterChain();
+
+        new RateLimitFilter(limiter).doFilter(
+                new MockHttpServletRequest("POST", "/auth/login"), response, chain);
+
+        assertEquals(503, response.getStatus());
+        assertNull(chain.getRequest());
     }
 }

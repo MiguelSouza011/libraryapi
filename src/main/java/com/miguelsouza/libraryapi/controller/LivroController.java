@@ -1,18 +1,15 @@
 package com.miguelsouza.libraryapi.controller;
 
+import com.miguelsouza.libraryapi.documentation.api.LivroApi;
 import com.miguelsouza.libraryapi.dto.CadastroLivroDTO;
 import com.miguelsouza.libraryapi.dto.PesquisaLivroDTO;
-import com.miguelsouza.libraryapi.mappers.LivroMapper;
 import com.miguelsouza.libraryapi.model.Livro;
 import com.miguelsouza.libraryapi.model.enums.GeneroLivro;
 import com.miguelsouza.libraryapi.service.LivroService;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -22,22 +19,13 @@ import java.util.UUID;
 @RestController
 @RequestMapping("livros")
 @RequiredArgsConstructor
-@Tag(name = "Livros")
-public class LivroController implements GenericController {
+public class LivroController implements GenericController, LivroApi {
 
     private final LivroService service;
-    private final LivroMapper mapper;
 
     @PostMapping
-    @PreAuthorize("""
-           hasAnyRole('OPERADOR', 'GERENTE') or
-           hasAuthority('SCOPE_GERENTE')""")
-    @Operation(summary = "Salvar", description = "Cadastrar novo livro")
-    @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Cadastrado com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Erro de validação"),
-            @ApiResponse(responseCode = "409", description = "ISBN já cadastrado")
-    })
+    @PreAuthorize("hasAnyRole('OPERADOR', 'GERENTE')")
+    @Override
     public ResponseEntity<Void> salvar(@RequestBody @Valid CadastroLivroDTO dto) {
         Livro livro = service.salvar(dto);
         var url = gerarHeaderLocation(livro.getId());
@@ -46,30 +34,17 @@ public class LivroController implements GenericController {
 
     @GetMapping("/{id}")
     @PreAuthorize("""
-           hasAnyRole('OPERADOR', 'GERENTE') or
-           hasAuthority('SCOPE_GERENTE')""")
-    @Operation(summary = "Obter detalhes", description = "Buscar livro por ID")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Livro encontrado"),
-            @ApiResponse(responseCode = "404", description = "Livro não encontrado")
-    })
+    hasAnyRole('OPERADOR', 'GERENTE') or
+    hasAuthority('SCOPE_catalogo.read')
+    """)
+    @Override
     public ResponseEntity<PesquisaLivroDTO> obterDetalhes(@PathVariable("id") String id) {
-        return service.obterPorId(UUID.fromString(id))
-                .map(livro -> {
-                    var dto = mapper.toDTO(livro);
-                    return ResponseEntity.ok(dto);
-                }).orElseGet(() -> ResponseEntity.notFound().build());
+        return ResponseEntity.ofNullable(service.obterDetalhes(UUID.fromString(id)));
     }
 
     @DeleteMapping("{id}")
-    @PreAuthorize("""
-           hasAnyRole('OPERADOR', 'GERENTE') or
-           hasAuthority('SCOPE_GERENTE')""")
-    @Operation(summary = "Deletar", description = "Deletar livro por ID")
-    @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "Deletado com sucesso"),
-            @ApiResponse(responseCode = "404", description = "Livro não encontrado")
-    })
+    @PreAuthorize("hasRole('GERENTE')")
+    @Override
     public ResponseEntity<Object> deletar(@PathVariable("id") String id) {
         return service.obterPorId(UUID.fromString(id))
                 .map(livro -> {
@@ -80,12 +55,10 @@ public class LivroController implements GenericController {
 
     @GetMapping
     @PreAuthorize("""
-           hasAnyRole('OPERADOR', 'GERENTE') or
-           hasAuthority('SCOPE_GERENTE')""")
-    @Operation(summary = "Pesquisar", description = "Pesquisar livros com filtros opcionais")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Pesquisa realizada com sucesso")
-    })
+    hasAnyRole('OPERADOR', 'GERENTE') or
+    hasAuthority('SCOPE_catalogo.read')
+    """)
+    @Override
     public ResponseEntity<Page<PesquisaLivroDTO>> pesquisa(
             @RequestParam(value = "isbn", required = false)
             String isbn,
@@ -102,22 +75,14 @@ public class LivroController implements GenericController {
             @RequestParam(value = "tamanho-pagina", defaultValue = "10")
             Integer tamanhoPagina
     ) {
-        Page<Livro> paginaResultado = service.pesquisa(
+        var resultado = service.pesquisarDTO(
                 isbn, titulo, nomeAutor, genero, anoPublicacao, pagina, tamanhoPagina);
-        Page<PesquisaLivroDTO> resultado = paginaResultado.map(mapper::toDTO);
-        return ResponseEntity.ok(resultado);
+        return ResponseEntity.ok(resultado.toPage(PageRequest.of(pagina, tamanhoPagina)));
     }
 
     @PutMapping("{id}")
-    @PreAuthorize("""
-           hasAnyRole('OPERADOR', 'GERENTE') or
-           hasAuthority('SCOPE_GERENTE')""")
-    @Operation(summary = "Atualizar", description = "Atualizar livro existente")
-    @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "Atualizado com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Erro de validação"),
-            @ApiResponse(responseCode = "404", description = "Livro não encontrado")
-    })
+    @PreAuthorize("hasAnyRole('OPERADOR', 'GERENTE')")
+    @Override
     public ResponseEntity<Object> atualizar(@PathVariable("id") String id,
                                           @RequestBody @Valid CadastroLivroDTO dto) {
 

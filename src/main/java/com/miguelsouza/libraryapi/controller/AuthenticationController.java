@@ -40,6 +40,7 @@ public class AuthenticationController {
         var authentication = authenticationManager.authenticate(authenticationToken);
 
         return new LoginResponseDTO(
-                tokenService.generateToken((CustomAuthentication) authentication));
+                tokenService.generateToken(authentication)
+        );
     }
 }

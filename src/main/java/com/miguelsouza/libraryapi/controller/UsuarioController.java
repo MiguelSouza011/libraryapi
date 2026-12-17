@@ -1,38 +1,31 @@
 package com.miguelsouza.libraryapi.controller;
 
+import com.miguelsouza.libraryapi.documentation.api.UsuarioAPI;
 import com.miguelsouza.libraryapi.dto.UsuarioDTO;
 import com.miguelsouza.libraryapi.mappers.UsuarioMapper;
 import com.miguelsouza.libraryapi.model.Usuario;
 import com.miguelsouza.libraryapi.service.UsuarioService;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
 
 @RestController
 @RequestMapping("/usuarios")
 @RequiredArgsConstructor
-@Tag(name = "Usuarios")
-public class UsuarioController implements GenericController{
+public class UsuarioController implements GenericController, UsuarioAPI {
 
     private final UsuarioService usuarioService;
     private final UsuarioMapper mapper;
 
     @PostMapping
-    @Operation(summary = "Salvar", description = "Cadastrar novo usuário")
-    @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Cadastrado com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Erro de validação"),
-            @ApiResponse(responseCode = "409", description = "Login ou email já cadastrado")
-    })
+    @Override
     public ResponseEntity<Void> salvar(@RequestBody @Valid UsuarioDTO dto) {
         Usuario usuario = mapper.toEntity(dto);
         usuarioService.save(usuario);
@@ -42,14 +35,7 @@ public class UsuarioController implements GenericController{
 
     @PostMapping("/gerentes")
     @PreAuthorize("hasRole('GERENTE')")
-    @Operation(summary = "Cadastrar gerente", description = "Cadastrar novo usuário com a role de gerente")
-    @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Gerente cadastrado com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Erro de validação"),
-            @ApiResponse(responseCode = "401", description = "Usuário não autenticado"),
-            @ApiResponse(responseCode = "403", description = "Usuário sem permissão"),
-            @ApiResponse(responseCode = "409", description = "Login ou email já cadastrado")
-    })
+    @Override
     public ResponseEntity<Void> cadastrarGerente(
             @RequestBody @Valid UsuarioDTO dto) {
 
