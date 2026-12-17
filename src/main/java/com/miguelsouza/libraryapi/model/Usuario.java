@@ -1,5 +1,6 @@
 package com.miguelsouza.libraryapi.model;
 
+import com.miguelsouza.libraryapi.model.enums.AuthProvider;
 import io.hypersistence.utils.hibernate.type.array.ListArrayType;
 import jakarta.persistence.*;
 import lombok.Data;
@@ -16,13 +17,24 @@ public class Usuario {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
     @Column
     private String login;
-    @Column
+
+    @Column(name = "senha", nullable = true)
     private String senha;
+
     @Column
     private String email;
+
     @Type(ListArrayType.class)
     @Column(name = "roles", columnDefinition = "varchar[]")
     private List<String> roles;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "auth_provider", nullable = false)
+    private AuthProvider provider = AuthProvider.LOCAL;
+
+    @Column(name = "provider_subject", unique = true)
+    private String providerSubject;
 }

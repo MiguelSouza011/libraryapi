@@ -98,26 +98,6 @@ public class AuthorizationServerConfig {
                 .build();
     }
 
-    @Bean
-    public JWKSource<SecurityContext> jmkSource() throws Exception{
-        RSAKey rsaKey = gerarChaveRSA();
-        JWKSet jwkSet = new JWKSet(rsaKey);
-        return new ImmutableJWKSet<>(jwkSet);
-    }
-
-    private RSAKey gerarChaveRSA() throws Exception{
-        KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("RSA");
-        keyPairGenerator.initialize(2048);
-        KeyPair keyPair = keyPairGenerator.generateKeyPair();
-        RSAPublicKey chavePublica = (RSAPublicKey) keyPair.getPublic();
-        RSAPrivateKey chavePrivata = (RSAPrivateKey) keyPair.getPrivate();
-
-        return new RSAKey
-                .Builder(chavePublica)
-                .privateKey(chavePrivata)
-                .keyID(UUID.randomUUID().toString())
-                .build();
-    }
 
     @Bean
     public JwtDecoder jwtDecoder(JWKSource<SecurityContext> jwkSource) throws Exception{

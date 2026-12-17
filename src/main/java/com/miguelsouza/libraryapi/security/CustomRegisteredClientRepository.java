@@ -3,8 +3,8 @@ package com.miguelsouza.libraryapi.security;
 import com.miguelsouza.libraryapi.exceptions.ResourceNotFoundException;
 import com.miguelsouza.libraryapi.service.ClientService;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
@@ -24,7 +24,7 @@ public class CustomRegisteredClientRepository implements RegisteredClientReposit
     private final ClientSettings clientSettings;
 
     @Override
-    public void save(RegisteredClient registeredClient) {}
+    public void save(@NonNull RegisteredClient registeredClient) {}
 
     @Override
     public @Nullable RegisteredClient findById(String id) {

@@ -49,3 +49,11 @@ comandos-sql.txt
 *.log
 *.log.*
 logs/
+
+.p12
+.jks
+.pfx
+.github
+libraryapi.p12
+app.log
+.

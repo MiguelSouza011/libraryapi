@@ -7,6 +7,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.NonNull;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -17,31 +18,60 @@ import java.io.IOException;
 
 @Component
 @RequiredArgsConstructor
-public class JwtCustomAuthenticationFilter extends OncePerRequestFilter {
+public class JwtCustomAuthenticationFilter
+        extends OncePerRequestFilter {
 
     private final UsuarioService usuarioService;
 
     @Override
     protected void doFilterInternal(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            FilterChain filterChain) throws ServletException, IOException {
+            @NonNull HttpServletRequest request,
+            @NonNull HttpServletResponse response,
+            @NonNull FilterChain filterChain
+    ) throws ServletException, IOException {
 
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        Authentication authentication =
+                SecurityContextHolder.getContext()
+                        .getAuthentication();
 
-        if(deveConverter(authentication)) {
-            String login = authentication.getName();
-            Usuario usuario = usuarioService.obterPorLogin(login);
-            if(usuario != null) {
-                authentication = new CustomAuthentication(usuario);
-                SecurityContextHolder.getContext().setAuthentication(authentication);
-            }
+        if (!(authentication instanceof JwtAuthenticationToken jwtAuth)) {
+            filterChain.doFilter(request, response);
+            return;
         }
 
-        filterChain.doFilter(request, response);
-    }
+        String tokenType = jwtAuth.getToken()
+                .getClaimAsString("token_type");
 
-    private boolean deveConverter(Authentication authentication) {
-        return authentication instanceof JwtAuthenticationToken;
+        if (!"user".equals(tokenType)) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        String login = jwtAuth.getToken().getSubject();
+
+        if (login == null || login.isBlank()) {
+            SecurityContextHolder.clearContext();
+
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED,
+                    "Token de usuário inválido");
+            return;
+        }
+
+        Usuario usuario = usuarioService.obterPorLogin(login);
+
+        if (usuario == null) {
+            SecurityContextHolder.clearContext();
+
+            response.sendError(
+                    HttpServletResponse.SC_UNAUTHORIZED,
+                    "Usuário não encontrado"
+            );
+            return;
+        }
+
+        SecurityContextHolder.getContext()
+                .setAuthentication(new CustomAuthentication(usuario));
+
+        filterChain.doFilter(request, response);
     }
 }

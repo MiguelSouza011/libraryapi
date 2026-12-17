@@ -3,82 +3,123 @@ package com.miguelsouza.libraryapi.config;
 import com.miguelsouza.libraryapi.security.JwtCustomAuthenticationFilter;
 import com.miguelsouza.libraryapi.security.LoginSocialSuccessHandler;
 import jakarta.servlet.DispatcherType;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.annotation.web.configurers.RequestCacheConfigurer;
 import org.springframework.security.config.core.GrantedAuthorityDefaults;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
 import java.util.HashSet;
 import java.util.Set;
 
 @Configuration
 @EnableWebSecurity
-@EnableMethodSecurity(securedEnabled = true, jsr250Enabled = true)
+@EnableMethodSecurity(
+        securedEnabled = true,
+        jsr250Enabled = true
+)
 public class SecurityConfig {
 
     @Bean
-    @Order(2)
-    public SecurityFilterChain filterChain(
-            HttpSecurity http, LoginSocialSuccessHandler successHandler,
-            JwtCustomAuthenticationFilter jwtCustomAuthenticationFilter,
-            JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
+    @Order(3)
+    public SecurityFilterChain apiSecurityFilterChain(
+            HttpSecurity http,
+            JwtCustomAuthenticationFilter jwtFilter,
+            JwtAuthenticationConverter jwtConverter
+    ) throws Exception {
+
         return http
                 .csrf(AbstractHttpConfigurer::disable)
-                .formLogin(configurer -> {
-                    configurer.loginPage("/login").permitAll();
-                })
-                .authorizeHttpRequests(authorize -> {
-                    authorize.requestMatchers("/login/**").permitAll();
-                    authorize.requestMatchers("/auth/login").permitAll();
-                    authorize.requestMatchers(HttpMethod.POST, "/usuarios/gerentes").hasRole("GERENTE");
-                    authorize.requestMatchers(HttpMethod.POST, "/usuarios").permitAll();
+                .sessionManagement(session -> session
+                        .sessionCreationPolicy(
+                                SessionCreationPolicy.STATELESS
+                        )
+                )
+                .requestCache(RequestCacheConfigurer::disable)
+                .formLogin(AbstractHttpConfigurer::disable)
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(
+                                HttpMethod.POST, "/auth/login"
+                        ).permitAll()
+                        .requestMatchers(
+                                HttpMethod.POST, "/usuarios"
+                        ).permitAll()
+                        .requestMatchers(
+                                HttpMethod.POST, "/usuarios/gerentes"
+                        ).hasRole("GERENTE")
+                        .anyRequest().authenticated()
+                )
 
-                    authorize.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
-                    authorize.requestMatchers("/error").permitAll();
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
 
-                    authorize.anyRequest().authenticated();
-                })
-                .oauth2Login(oauth2 -> {
-                    oauth2
-                            .loginPage("/login")
-                            .successHandler(successHandler);
-                })
-                .oauth2ResourceServer(oauth2Rs -> {
-                    oauth2Rs.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter));
-                })
-                .addFilterAfter(jwtCustomAuthenticationFilter, BearerTokenAuthenticationFilter.class)
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter)))
+
+                .addFilterAfter(jwtFilter, BearerTokenAuthenticationFilter.class)
                 .build();
     }
 
     @Bean
-    public WebSecurityCustomizer webSecurityCustomizer() {
-        return web -> web.ignoring().requestMatchers(
-                    "/v2/api-docs/**",
-                    "/v3/api-docs/**",
-                    "/swagger-resources/**",
-                    "/swagger-ui.html",
-                    "/swagger-ui/**",
-                    "/webjars/**",
-                    "/actuator/**"
-        );
+    @Order(2)
+    public SecurityFilterChain webSecurityFilterChain(
+            HttpSecurity http,
+            LoginSocialSuccessHandler successHandler
+    ) throws Exception {
+
+        return http
+                .securityMatcher(
+                        "/",
+                        "/login",
+                        "/logout",
+                        "/oauth2/authorization/**",
+                        "/login/oauth2/code/**"
+                )
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(
+                                "/login",
+                                "/oauth2/authorization/**",
+                                "/login/oauth2/code/**"
+                        ).permitAll()
+                        .anyRequest().authenticated()
+                )
+                .formLogin(Customizer.withDefaults())
+                .oauth2Login(oauth -> oauth
+                        .successHandler(successHandler)
+                )
+                .build();
     }
 
+
+
     @Bean
-    public GrantedAuthorityDefaults grantedAuthorityDefaults() {
-        return new GrantedAuthorityDefaults("");
+    public FilterRegistrationBean<JwtCustomAuthenticationFilter>
+    jwtFilterRegistration(JwtCustomAuthenticationFilter filter) {
+
+        FilterRegistrationBean<JwtCustomAuthenticationFilter> registration =
+                new FilterRegistrationBean<>(filter);
+
+        registration.setEnabled(false);
+
+        return registration;
     }
+
 
     @Bean
     public JwtAuthenticationConverter jwtAuthenticationConverter() {
@@ -105,5 +146,5 @@ public class SecurityConfig {
 
         return converter;
     }
-
 }
+
