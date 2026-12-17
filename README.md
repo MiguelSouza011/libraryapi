@@ -194,3 +194,83 @@ Desenvolvedor em formação, com foco em backend Java, Spring Boot, APIs REST, s
 ## Status
 
 Em desenvolvimento, com foco na evolução dos recursos de gerenciamento, segurança e qualidade da API.
+
+### Redis: rate limiting, cache e sessões
+
+O Redis é uma dependência de execução da API (não apenas um serviço opcional
+no Compose). O limitador usa Bucket4j/Lettuce, o catálogo usa Spring Cache e as
+sessões HTTP usam Spring Session Data Redis.
+
+| Uso | Namespace | Política |
+|---|---|---|
+| Rate limiter | `libraryapi:rate:v1:` | 60 requisições a cada 60 segundos por IP; expiração após reposição |
+| Cache de livros/autores por ID | `libraryapi:cache:v1:livro::` / `autor::` | 5 minutos |
+| Cache de pesquisas de livros/autores | `libraryapi:cache:v1:livros::` / `autores::` | 1 minuto; primeiras 5 páginas, tamanho até 100 |
+| Sessões web | `libraryapi:session:v1:` | 30 minutos de inatividade |
+
+**Desenvolvimento local (Redis em Docker, aplicação no host):**
+
+```bash
+docker compose up -d postgres redis
+docker compose exec redis redis-cli ping
+```
+
+A URL padrão é `redis://localhost:6379`. Para a aplicação executada em outro
+contêiner da mesma rede do Compose, configure `REDIS_URL=redis://redis:6379`.
+A publicação da porta do Redis está limitada ao loopback do host.
+
+- `RATE_LIMIT_REQUESTS` e `RATE_LIMIT_WINDOW_SECONDS` configuram o limite.
+  A resposta excedida é HTTP 429 com `Retry-After`; Redis indisponível
+  resulta em HTTP 503 no limitador, sem fallback em memória.
+- O cache usa somente DTOs JSON tipados, com chaves que incluem filtros,
+  paginação e ordenação. Escritas confirmadas invalidam os caches afetados.
+  Atualizações de autores invalidam também os caches de livros. A TTL limita
+  a obsolescência em caso de corrida entre leitura e atualização; não é um
+  mecanismo de consistência forte.
+- O login Google e o login web armazenam o contexto local autenticado na
+  sessão, sem o hash da senha ou entidade JPA. O fluxo API com JWT continua
+  stateless, sem autenticação por cookie de sessão. Logout web invalida a
+  sessão. Alterações de roles não revogam sessões existentes imediatamente;
+  a política atual exige novo login ou expiração.
+- Spring Session mantém os atributos do fluxo OAuth2 e o contexto no Redis.
+  O armazenamento de tokens de clientes OAuth2 e de autorizações emitidas
+  pelo Authorization Server é outro problema e não foi migrado nesta etapa.
+
+**Produção (EC2):** antes de fazer merge, provisionar Redis privado,
+autenticado e com TLS (URL `rediss://...`), definir `REDIS_URL` por um
+mecanismo seguro de injeção de segredos e conferir a conectividade a partir
+do contêiner. Não publicar 6379 na internet. Configurar uma política de
+memória `noeviction`, monitoramento de memória, latência e falhas, e
+persistência/alta disponibilidade conforme a necessidade. Separar o Redis de
+sessões/limites do cache de catálogo em ambientes de maior escala.
+Todas as réplicas devem compartilhar a mesma URL e configuração de limite.
+Atrás de ALB/Nginx, configurar a identificação de IP somente por proxy
+confiável; sem isso a cota será a do IP remoto observado pela aplicação.
+
+Ativar o perfil `production` e usar HTTPS para que o cookie seguro seja
+enviado pelo navegador. O deploy existente é disparado na main, portanto
+não integrar a alteração até garantir acesso ao Redis no ambiente AWS.
+Se o Redis estiver indisponível na inicialização, o serviço não fica pronto;
+não habilitar tolerância silenciosa para componentes de segurança.
+
+**Validação:**
+
+```bash
+./mvnw clean verify -Dskip.integration.tests=true
+./mvnw -Pintegration -Dit.test=RedisIntegrationIT verify
+```
+
+No Windows, usar `mvnw.cmd`. Os testes Redis exigem uma instância local na
+porta 6379; o CI provisiona o serviço. Eles exercitam consumo do mesmo bucket
+por duas conexões, cache tipado compartilhado e restauração/invalidação de
+uma sessão por outro repositório. Para conferir apenas chaves (sem expor
+valores de sessão), executar:
+
+```bash
+docker compose exec redis redis-cli --scan --pattern 'libraryapi:*'
+```
+
+Para validar OAuth2 end-to-end, autenticar pelo Google em um navegador
+configurado com credenciais válidas, acessar a página inicial e reiniciar
+somente a aplicação (sem remover Redis). A sessão deve continuar válida
+dentro do tempo de inatividade e ser invalidada após logout.

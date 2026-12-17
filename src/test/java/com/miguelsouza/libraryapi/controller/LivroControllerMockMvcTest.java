@@ -1,7 +1,7 @@
 package com.miguelsouza.libraryapi.controller;
 
 import com.miguelsouza.libraryapi.dto.PesquisaLivroDTO;
-import com.miguelsouza.libraryapi.mappers.LivroMapper;
+import com.miguelsouza.libraryapi.dto.CatalogPages;
 import com.miguelsouza.libraryapi.model.Livro;
 import com.miguelsouza.libraryapi.model.enums.GeneroLivro;
 import com.miguelsouza.libraryapi.service.LivroService;
@@ -10,15 +10,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -31,13 +28,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class LivroControllerMockMvcTest {
 
     @Mock private LivroService service;
-    @Mock private LivroMapper mapper;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new LivroController(service, mapper))
+                .standaloneSetup(new LivroController(service))
                 .build();
     }
 
@@ -64,10 +60,9 @@ class LivroControllerMockMvcTest {
         PesquisaLivroDTO dto = new PesquisaLivroDTO(
                 livro.getId(), livro.getIsbn(), livro.getTitulo(),
                 livro.getDataPublicacao(), livro.getGenero(), livro.getPreco(), null);
-        when(service.pesquisa("9783161484100", "O Livro", null,
+        when(service.pesquisarDTO("9783161484100", "O Livro", null,
                 GeneroLivro.FICCAO, 2019, 0, 10))
-                .thenReturn(new PageImpl<>(List.of(livro), PageRequest.of(0, 10), 1));
-        when(mapper.toDTO(livro)).thenReturn(dto);
+                .thenReturn(new CatalogPages.Livros(List.of(dto), 1));
 
         mockMvc.perform(get("/livros")
                         .param("isbn", "9783161484100")
@@ -81,7 +76,7 @@ class LivroControllerMockMvcTest {
     @Test
     void deveRetornar404QuandoLivroNaoExiste() throws Exception {
         UUID id = UUID.randomUUID();
-        when(service.obterPorId(id)).thenReturn(Optional.empty());
+        when(service.obterDetalhes(id)).thenReturn(null);
 
         mockMvc.perform(get("/livros/" + id))
                 .andExpect(status().isNotFound());

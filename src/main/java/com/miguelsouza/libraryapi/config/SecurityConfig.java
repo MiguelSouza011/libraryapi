@@ -3,6 +3,7 @@ package com.miguelsouza.libraryapi.config;
 import com.miguelsouza.libraryapi.security.JwtCustomAuthenticationFilter;
 import com.miguelsouza.libraryapi.security.LoginSocialSuccessHandler;
 import jakarta.servlet.DispatcherType;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,12 +19,14 @@ import org.springframework.security.config.annotation.web.configurers.RequestCac
 import org.springframework.security.config.core.GrantedAuthorityDefaults;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -40,7 +43,8 @@ public class SecurityConfig {
     public SecurityFilterChain apiSecurityFilterChain(
             HttpSecurity http,
             JwtCustomAuthenticationFilter jwtFilter,
-            JwtAuthenticationConverter jwtConverter
+            JwtAuthenticationConverter jwtConverter,
+            @Qualifier("apiJwtDecoder") JwtDecoder apiJwtDecoder
     ) throws Exception {
 
         return http
@@ -69,8 +73,8 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
 
-                .oauth2ResourceServer(oauth2 -> oauth2
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter)))
+                .oauth2ResourceServer(oauth2 -> oauth2.jwt(
+                        jwt -> jwt.decoder(apiJwtDecoder).jwtAuthenticationConverter(jwtConverter)))
 
                 .addFilterAfter(jwtFilter, BearerTokenAuthenticationFilter.class)
                 .build();
@@ -91,6 +95,11 @@ public class SecurityConfig {
                         "/oauth2/authorization/**",
                         "/login/oauth2/code/**"
                 )
+                .sessionManagement(session -> session
+                        .sessionCreationPolicy(
+                                SessionCreationPolicy.IF_REQUIRED
+                        )
+                )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/login",
@@ -103,10 +112,14 @@ public class SecurityConfig {
                 .oauth2Login(oauth -> oauth
                         .successHandler(successHandler)
                 )
+                .logout(logout -> logout
+                        .invalidateHttpSession(true)
+                        .clearAuthentication(true)
+                        .deleteCookies("JSESSIONID", "SESSION")
+                        .logoutSuccessUrl("/login")
+                )
                 .build();
     }
-
-
 
     @Bean
     public FilterRegistrationBean<JwtCustomAuthenticationFilter>
@@ -120,28 +133,25 @@ public class SecurityConfig {
         return registration;
     }
 
-
     @Bean
     public JwtAuthenticationConverter jwtAuthenticationConverter() {
 
         var scopeConverter = new JwtGrantedAuthoritiesConverter();
+
         scopeConverter.setAuthoritiesClaimName("scope");
         scopeConverter.setAuthorityPrefix("SCOPE_");
-
-        var authoritiesConverter = new JwtGrantedAuthoritiesConverter();
-        authoritiesConverter.setAuthoritiesClaimName("authorities");
-        authoritiesConverter.setAuthorityPrefix("");
 
         var converter = new JwtAuthenticationConverter();
 
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
 
-            Set<GrantedAuthority> authorities = new HashSet<>();
+            String tokenType = jwt.getClaimAsString("token_type");
 
-            authorities.addAll(scopeConverter.convert(jwt));
-            authorities.addAll(authoritiesConverter.convert(jwt));
+            if ("client".equals(tokenType)) {
+                return scopeConverter.convert(jwt);
+            }
 
-            return authorities;
+            return Collections.emptyList();
         });
 
         return converter;

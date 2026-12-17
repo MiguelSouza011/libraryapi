@@ -25,4 +25,5 @@ public class Client {
 
     @Column(name = "scope")
     private String scope;
+
 }

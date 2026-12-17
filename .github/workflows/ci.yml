@@ -43,7 +43,7 @@ jobs:
           if-no-files-found: warn
 
   postgres-integration:
-    name: PostgreSQL integration tests
+    name: PostgreSQL and Redis integration tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -62,7 +62,20 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
     env:
+      REDIS_URL: redis://localhost:6379
+      JWT_KEYSTORE_PATH: file:${{ runner.temp }}/libraryapi-test.p12
+      JWT_KEYSTORE_PASSWORD: test-password
       DB_URL: jdbc:postgresql://localhost:5432/libraryapi
       DB_USERNAME: libraryapi
       DB_PASSWORD: libraryapi
@@ -81,7 +94,10 @@ jobs:
       - name: Make Maven wrapper executable
         run: chmod +x mvnw
 
-      - name: Run PostgreSQL integration tests
+      - name: Generate ephemeral test keystore
+        run: keytool -genkeypair -alias libraryapi -keyalg RSA -keysize 2048 -validity 1 -dname "CN=LibraryAPI Test" -storetype PKCS12 -keystore "${{ runner.temp }}/libraryapi-test.p12" -storepass test-password -keypass test-password
+
+      - name: Run PostgreSQL and Redis integration tests
         run: ./mvnw -B -ntp -Pintegration -Dspring.profiles.active=integration clean verify
 
       - name: Upload integration reports

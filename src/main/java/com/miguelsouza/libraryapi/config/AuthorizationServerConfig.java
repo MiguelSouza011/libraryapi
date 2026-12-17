@@ -7,10 +7,13 @@ import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -19,6 +22,7 @@ import org.springframework.security.config.annotation.web.configurers.oauth2.ser
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
@@ -100,6 +104,7 @@ public class AuthorizationServerConfig {
 
 
     @Bean
+    @Primary
     public JwtDecoder jwtDecoder(JWKSource<SecurityContext> jwkSource) throws Exception{
         return OAuth2AuthorizationServerConfiguration.jwtDecoder(jwkSource);
     }
@@ -116,7 +121,9 @@ public class AuthorizationServerConfig {
     }
 
     @Bean
-    public AuthorizationServerSettings authorizationServerSettings() {
+    public AuthorizationServerSettings authorizationServerSettings(
+            @Value("${app.security.issuer}") String issuer
+    ) {
         return AuthorizationServerSettings.builder()
                 .tokenEndpoint("/oauth2/token")
                 .tokenIntrospectionEndpoint("/oauth2/introspect")
@@ -129,21 +136,43 @@ public class AuthorizationServerConfig {
     }
 
     @Bean
-    public OAuth2TokenCustomizer<JwtEncodingContext> tokenCustomizer() {
+    public OAuth2TokenCustomizer<JwtEncodingContext> tokenCustomizer(
+            @Value("${app.security.audience}") String audience
+    ) {
+
         return context -> {
+
+            if (!OAuth2TokenType.ACCESS_TOKEN
+                    .equals(context.getTokenType())) {
+                return;
+            }
+
+            context.getClaims()
+                    .audience(List.of(audience));
+
+            if (AuthorizationGrantType.CLIENT_CREDENTIALS
+                    .equals(context.getAuthorizationGrantType())) {
+
+                context.getClaims()
+                        .claim("token_type", "client");
+
+                return;
+            }
+
             var principal = context.getPrincipal();
 
-            if(principal instanceof CustomAuthentication authentication) {
-                OAuth2TokenType tipoToken = context.getTokenType();
+            if (principal instanceof UsernamePasswordAuthenticationToken
+                    && principal.isAuthenticated()) {
 
-                if(OAuth2TokenType.ACCESS_TOKEN.equals(tipoToken)) {
-                    Collection<GrantedAuthority> authorities = authentication.getAuthorities();
-                    List<String> list = authorities.stream().map(GrantedAuthority::getAuthority).toList();
-                    context
-                            .getClaims()
-                            .claim("authorities", list)
-                            .claim("email", authentication.getUsuario().getEmail());
-                }
+                var authorities = principal.getAuthorities()
+                        .stream()
+                        .map(GrantedAuthority::getAuthority)
+                        .toList();
+
+                context.getClaims()
+                        .subject(principal.getName())
+                        .claim("token_type", "user")
+                        .claim("authorities", authorities);
             }
         };
     }

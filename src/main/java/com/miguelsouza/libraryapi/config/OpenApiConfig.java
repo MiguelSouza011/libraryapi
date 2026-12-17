@@ -13,23 +13,29 @@ import org.springframework.context.annotation.Configuration;
 @OpenAPIDefinition(
         info = @Info(
                 title = "Library API",
-                version = "v1",
+                version = "1.0",
+                description = """
+                        API REST para gerenciamento de
+                        livros, autores e usuários.
+
+                        Recursos:
+                        - Autenticação JWT
+                        - Autorização baseada em permissões
+                        - Integração OAuth2 com Google
+                        - Pesquisa e paginação do catálogo
+                        """,
                 contact = @Contact(
                         name = "Miguel Souza",
-                        email = "souzzamiguel09@gmail.com",
-                        url = "libraryapi.com"
+                        url = "https://github.com/MiguelSouza011"
                 )
-        ),
-        security = {
-                @SecurityRequirement(name = "bearerAuth")
-        }
+        )
 )
 @SecurityScheme(
         name = "bearerAuth",
         type = SecuritySchemeType.HTTP,
         scheme = "bearer",
         bearerFormat = "JWT",
-        in = SecuritySchemeIn.HEADER
+        description = "Access Token JWT da aplicação"
 )
 public class OpenApiConfig {
 }

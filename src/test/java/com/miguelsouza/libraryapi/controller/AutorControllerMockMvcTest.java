@@ -13,7 +13,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.time.LocalDate;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -65,7 +64,7 @@ class AutorControllerMockMvcTest {
     @Test
     void deveRetornar404QuandoAutorNaoExiste() throws Exception {
         UUID id = UUID.randomUUID();
-        when(service.obterPorId(id)).thenReturn(Optional.empty());
+        when(service.obterDetalhes(id)).thenReturn(null);
 
         mockMvc.perform(get("/autores/" + id))
                 .andExpect(status().isNotFound());

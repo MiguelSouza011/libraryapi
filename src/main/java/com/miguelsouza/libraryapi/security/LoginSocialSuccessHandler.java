@@ -108,7 +108,7 @@ public class LoginSocialSuccessHandler
         }
 
         Authentication autenticacaoLocal =
-                new CustomAuthentication(usuario);
+                UsuarioAuthenticationFactory.criar(usuario);
 
         SecurityContext context =
                 SecurityContextHolder.createEmptyContext();

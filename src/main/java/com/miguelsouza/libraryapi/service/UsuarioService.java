@@ -5,13 +5,13 @@ import com.miguelsouza.libraryapi.model.enums.AuthProvider;
 import com.miguelsouza.libraryapi.repository.UsuarioRepository;
 import com.miguelsouza.libraryapi.validator.UsuarioValidator;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -40,6 +40,10 @@ public class UsuarioService {
         repository.save(usuario);
     }
 
+    public Optional<Usuario> obterPorId(UUID id) {
+        return repository.findById(id);
+    }
+
     @Transactional
     public Usuario salvarUsuarioGoogle(
             String email,
@@ -57,6 +61,7 @@ public class UsuarioService {
         usuario.setProvider(AuthProvider.GOOGLE);
         usuario.setProviderSubject(googleSubject);
         usuario.setSenha(null);
+
         usuario.setRoles(List.of("OPERADOR"));
 
         validator.validar(usuario);

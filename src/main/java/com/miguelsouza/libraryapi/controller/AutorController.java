@@ -1,15 +1,12 @@
 package com.miguelsouza.libraryapi.controller;
 
+import com.miguelsouza.libraryapi.documentation.api.AutorAPI;
 import com.miguelsouza.libraryapi.dto.AtualizacaoAutorDTO;
 import com.miguelsouza.libraryapi.dto.AutorDTO;
 import com.miguelsouza.libraryapi.dto.CadastroAutorDTO;
 import com.miguelsouza.libraryapi.mappers.AutorMapper;
 import com.miguelsouza.libraryapi.model.Autor;
 import com.miguelsouza.libraryapi.service.AutorService;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
@@ -28,20 +25,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/autores")
 @RequiredArgsConstructor
-@Tag(name = "Autores")
-public class AutorController implements GenericController {
+public class AutorController implements GenericController, AutorAPI {
 
     private final AutorService service;
     private final AutorMapper mapper;
 
     @PostMapping
-    @PreAuthorize("hasRole('GERENTE') or hasAuthority('SCOPE_GERENTE')")
-    @Operation(summary = "Salvar", description = "Cadastrar novo autor")
-    @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Cadastrado com sucesso"),
-            @ApiResponse(responseCode = "402", description = "Erro de validação"),
-            @ApiResponse(responseCode = "409", description = "Autor já cadastrado")
-    })
+    @PreAuthorize("hasRole('GERENTE')")
+    @Override
     public ResponseEntity<Void> salvar(@RequestBody @Valid CadastroAutorDTO dto) {
         Autor autor = mapper.toEntity(dto);
         service.salvar(autor);
@@ -51,45 +42,36 @@ public class AutorController implements GenericController {
 
     @GetMapping("{id}")
     @PreAuthorize("""
-           hasAnyRole('OPERADOR', 'GERENTE') or
-           hasAuthority('SCOPE_GERENTE')""")
-    @Operation(summary = "Obter detalhes", description = "Buscar autor por ID")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Autor encontrado"),
-            @ApiResponse(responseCode = "404", description = "Autor não encontrado")
-    })
+            hasAnyRole('OPERADOR', 'GERENTE') or
+            hasAuthority('SCOPE_catalogo.read')
+            """)
+    @Override
     public ResponseEntity<AutorDTO> obterDetalhes(@PathVariable UUID id) {
-        return service.obterPorId(id)
-                .map(autor -> ResponseEntity.ok(mapper.toDTO(autor)))
-                .orElseGet(() -> ResponseEntity.notFound().build());
+        return ResponseEntity.ofNullable(service.obterDetalhes(id));
     }
 
     @DeleteMapping("{id}")
-    @PreAuthorize("hasRole('GERENTE') or hasAuthority('SCOPE_GERENTE')")
-    @Operation(summary = "Deletar", description = "Deletar autor por ID")
-    @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "Deletado com sucesso"),
-            @ApiResponse(responseCode = "404", description = "Autor não encontrado"),
-            @ApiResponse(responseCode = "409", description = "Autor possui livros cadastrados")
-    })
-    public ResponseEntity<Void> deletar(@PathVariable("id") String id) {
-        var idAutor = UUID.fromString(id);
-        Optional<Autor> autorOptional = service.obterPorId(idAutor);
+    @PreAuthorize("hasRole('GERENTE')")
+    @Override
+    public ResponseEntity<Void> deletar(@PathVariable("id") UUID id) {
+
+        Optional<Autor> autorOptional = service.obterPorId(id);
+
         if (autorOptional.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
+
         service.deletar(autorOptional.get());
+
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping
     @PreAuthorize("""
-           hasAnyRole('OPERADOR', 'GERENTE') or
-           hasAuthority('SCOPE_GERENTE')""")
-    @Operation(summary = "Pesquisar", description = "Pesquisar autores por nome e/ou nacionalidade")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Pesquisa realizada com sucesso")
-    })
+            hasAnyRole('OPERADOR', 'GERENTE') or
+            hasAuthority('SCOPE_catalogo.read')
+            """)
+    @Override
     public ResponseEntity<Page<AutorDTO>> pesquisar(
             @RequestParam(value = "nome", required = false) String nome,
             @RequestParam(value = "nacionalidade", required = false) String nacionalidade,
@@ -97,26 +79,15 @@ public class AutorController implements GenericController {
             @PageableDefault(size = 1, sort = "nome", direction = Sort.Direction.ASC)
             Pageable pageable) {
 
-        Page<Autor> resultado = service.pesquisaByExample(
-                nome, nacionalidade, pageable);
-
-        Page<AutorDTO> lista = resultado
-                .map(mapper::toDTO);
-
-        return ResponseEntity.ok(lista);
+        return ResponseEntity.ok(service.pesquisarDTO(nome, nacionalidade, pageable).toPage(pageable));
     }
 
 
     @PutMapping("{id}")
-    @PreAuthorize("hasRole('GERENTE') or hasAuthority('SCOPE_GERENTE')")
-    @Operation(summary = "Atualizar", description = "Atualizar autor existente")
-    @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "Atualizado com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Erro de validação"),
-            @ApiResponse(responseCode = "404", description = "Autor não encontrado")
-    })
-    public ResponseEntity<Object> update(@PathVariable String id, @RequestBody @Valid AtualizacaoAutorDTO dto) {
-        service.update(UUID.fromString(id), dto);
+    @PreAuthorize("hasRole('GERENTE')")
+    @Override
+    public ResponseEntity<Void> update(@PathVariable UUID id, @RequestBody @Valid AtualizacaoAutorDTO dto) {
+        service.update(id, dto);
         return ResponseEntity.noContent().build();
     }
 }

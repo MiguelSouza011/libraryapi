@@ -34,9 +34,7 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
         }
 
         if (usuarioEncontrado.getProvider() != AuthProvider.LOCAL) {
-            throw new BadCredentialsException(
-                    "Usuário ou senha inválidos"
-            );
+            throw new BadCredentialsException("Usuário ou senha inválidos");
         }
 
         String senhaCriptografada = usuarioEncontrado.getSenha();
@@ -47,7 +45,7 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
         boolean senhamBatem = passwordEncoder.matches(senhaDigitada, senhaCriptografada);
 
         if (senhamBatem) {
-            return new CustomAuthentication(usuarioEncontrado);
+            return UsuarioAuthenticationFactory.criar(usuarioEncontrado);
         }
 
         throw new BadCredentialsException("Usuario e/ou senha incorretos!");
