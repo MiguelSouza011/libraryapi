@@ -215,9 +215,6 @@
 				<configuration>
 					<argLine>@{argLine} -XX:+EnableDynamicAgentLoading</argLine>
 					<skipTests>${skip.unit.tests}</skipTests>
-					<excludes>
-						<exclude>**/repository/*Test.java</exclude>
-					</excludes>
 				</configuration>
 			</plugin>
 

@@ -17,7 +17,7 @@ import java.net.URI;
 @RequestMapping("clients")
 @RequiredArgsConstructor
 @Tag(name = "Cliente")
-public class ClientController implements GenericController{
+public class ClientController implements GenericController {
 
     private final ClientService service;
 

@@ -4,7 +4,6 @@ import com.miguelsouza.libraryapi.model.Usuario;
 import com.miguelsouza.libraryapi.security.CustomAuthentication;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 import java.time.Instant;
@@ -20,7 +19,7 @@ class SecurityConfigTest {
 
     @Test
     void deveConverterAuthoritiesDoEscopoComPrefixoScope() {
-        Jwt jwt = jwt("GERENTE", List.of("OPERADOR"));
+        Jwt jwt = jwt("client", "GERENTE", List.of("OPERADOR"));
 
         var authorities = config.jwtAuthenticationConverter().convert(jwt).getAuthorities();
 
@@ -28,16 +27,17 @@ class SecurityConfigTest {
                 .map(authority -> authority.getAuthority())
                 .collect(Collectors.toSet());
         assertEquals(
-                java.util.Set.of("SCOPE_GERENTE", "OPERADOR", "FACTOR_BEARER"),
+                java.util.Set.of("SCOPE_GERENTE", "FACTOR_BEARER"),
                 authorityNames);
     }
 
-    private Jwt jwt(String scope, List<String> authorities) {
+    private Jwt jwt(String tokenType, String scope, List<String> authorities) {
         return Jwt.withTokenValue("token")
                 .header("alg", "RS256")
                 .subject("miguel")
                 .issuedAt(Instant.now())
                 .expiresAt(Instant.now().plusSeconds(60))
+                .claim("token_type", tokenType)
                 .claim("scope", scope)
                 .claim("authorities", authorities)
                 .build();
