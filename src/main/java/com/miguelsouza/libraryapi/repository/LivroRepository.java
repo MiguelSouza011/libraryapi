@@ -67,7 +67,7 @@ public interface LivroRepository extends JpaRepository<Livro, UUID>, JpaSpecific
     void deleteByGenero(GeneroLivro genero);
 
     @Transactional
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(" update Livro set dataPublicacao = ?1 where id = ?2 ")
-    void upodateDataPublicacao(LocalDate novaData);
+    void updateDataPublicacao(LocalDate novaData, UUID id);
 }

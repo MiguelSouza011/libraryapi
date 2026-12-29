@@ -125,6 +125,7 @@ public class AuthorizationServerConfig {
             @Value("${app.security.issuer}") String issuer
     ) {
         return AuthorizationServerSettings.builder()
+                .issuer(issuer)
                 .tokenEndpoint("/oauth2/token")
                 .tokenIntrospectionEndpoint("/oauth2/introspect")
                 .tokenRevocationEndpoint("/oauth2/revoke")
